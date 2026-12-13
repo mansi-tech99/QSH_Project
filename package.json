@@ -1,0 +1,31 @@
+{
+  "name": "qsh-store-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "QSH Store — Full-Stack Multi-Category E-Commerce Platform & Admin Dashboard for Quick Solution Hub LLP",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c cyan,magenta \"npm run dev -w @qsh/api\" \"npm run dev -w @qsh/web\"",
+    "dev:api": "npm run dev -w @qsh/api",
+    "dev:web": "npm run dev -w @qsh/web",
+    "build": "npm run build -w @qsh/shared && npm run build -w @qsh/api && npm run build -w @qsh/web",
+    "lint": "npm run lint -w @qsh/shared && npm run lint -w @qsh/api && npm run lint -w @qsh/web",
+    "typecheck": "npm run typecheck -w @qsh/shared && npm run typecheck -w @qsh/api && npm run typecheck -w @qsh/web",
+    "test": "npm run test -w @qsh/shared && npm run test -w @qsh/api && npm run test -w @qsh/web",
+    "prisma:generate": "npm run prisma:generate -w @qsh/api",
+    "prisma:migrate": "npm run prisma:migrate -w @qsh/api",
+    "prisma:seed": "npm run prisma:seed -w @qsh/api"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  }
+}
