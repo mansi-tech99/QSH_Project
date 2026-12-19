@@ -7,7 +7,8 @@
 ## 2. Environment Setup
 1. Copy `.env.example` to `apps/api/.env` and `apps/web/.env.local`.
 2. Populate strong 64-char random secrets for `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `COOKIE_SECRET`, `CSRF_SECRET`, `MFA_ENCRYPTION_KEY`.
-3. Configure live credentials for:
+3. On the API host (Render), set `ALLOWED_ORIGINS` to the exact storefront origin, without a trailing slash (for example, `https://qsh-project.vercel.app`). Separate multiple allowed origins with commas. Redeploy the API after changing this setting.
+4. Configure live credentials for:
    - `DATABASE_URL` (MongoDB replica set or Atlas connection string)
    - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
    - `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`

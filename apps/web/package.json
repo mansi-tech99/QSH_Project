@@ -5,6 +5,7 @@
   "description": "QSH Store Next.js Storefront & Admin Dashboard",
   "scripts": {
     "dev": "next dev -p 3000",
+    "prebuild": "npm run build --workspace=@qsh/shared",
     "build": "next build",
     "start": "next start -p 3000",
     "lint": "eslint .",
