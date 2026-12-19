@@ -1,240 +1,209 @@
-:::writing{variant="document" id="63821"}
-# QSH Store – Full-Stack E-Commerce Platform
+🛒 QSH Store
+Full-Stack E-Commerce Platform & Admin Dashboard
 
-**Developed for:** Quick Solution Hub LLP  
-**Website:** [quicksolutionhub.in](https://quicksolutionhub.in)  
-**Project Type:** Full-Stack E-Commerce Website & Admin Dashboard  
-**Architecture:** Decoupled Monorepo  
-**Database:** MongoDB  
-**ORM:** Prisma  
+A modern, scalable online store with a customer storefront and a secure admin dashboard, built for Quick Solution Hub LLP.
 
----
+Show Image Show Image Show Image Show Image Show Image Show Image
 
-## 1. Project Overview
+Features · Tech Stack · Getting Started · Testing · Deployment
 
-QSH Store is a modern, scalable, full-stack e-commerce platform designed to provide a smooth online shopping experience for customers and efficient store management for administrators.
+📑 Table of Contents
+Overview
+Features
+Tech Stack
+Architecture
+External Integrations
+Prerequisites
+Getting Started
+Local URLs
+Database
+Testing
+Deployment
+Security Guidelines
+Deliverables
+Roadmap
+Contact
+📖 Overview
 
-The platform includes a customer-facing storefront and a secure admin dashboard. Customers can browse products, search and filter items, manage their cart and wishlist, place orders, make payments, and track deliveries.
+QSH Store gives customers a smooth shopping experience and gives administrators efficient control over store operations.
 
-Administrators can manage products, categories, inventory, orders, customers, payments, coupons, reviews, reports, and website content through a centralized dashboard.
+Customers can browse products, search and filter, manage a cart and wishlist, place orders, pay online or by Cash on Delivery, and track deliveries.
+Administrators can manage products, categories, inventory, orders, customers, payments, coupons, reviews, reports, and website content from one dashboard.
 
-The system uses a shared REST API and MongoDB database to manage data consistently across the platform.
+Both interfaces use the same REST API and the same MongoDB database, which keeps data consistent across the whole platform.
 
-## 2. Technology Stack
+✨ Features
+🛍️ Customer Storefront
+Modern light and dark storefront design
+Dynamic homepage banners and promotional sections
+Categories and subcategories
+Featured, best-selling, recommended, and latest products
+Product search with filters and sorting
+Product details with images and variants
+Variant-based pricing and stock availability
+PIN code delivery availability checker
+Verified-purchase product reviews
+Recently viewed products
+Newsletter subscription
+🧾 Cart & Checkout
+Add, update, and remove cart items
+Server-synchronized shopping cart
+Wishlist management
+Coupon code validation
+GST calculation
+Shipping charges and free-shipping rules
+Saved delivery addresses
+Multi-step checkout
+Razorpay online payments and Cash on Delivery (COD)
+Secure payment verification
+📦 Orders & Customer Support
+Order placement and management
+10-stage order lifecycle timeline
+Shipment tracking integration
+Return and refund requests
+Customer profile, address management, and order history
+Support ticket portal
+Order and delivery notifications
+🧑‍💼 Admin Dashboard
+Module Functionality
+Dashboard Sales, orders, revenue, and performance analytics
+Products Create, update, delete, and publish products
+Variants Manage sizes, colors, prices, and stock
+Categories Manage parent categories and subcategories
+Inventory Stock tracking and low-stock alerts
+Orders View and update customer orders
+Shipping Assign shipments and manage tracking
+Customers Customer information and moderation
+Payments Payment records and transaction status
+Refunds Manage refund requests
+Coupons Create and manage discount codes
+Reviews Moderate customer reviews
+Support Manage customer support tickets
+CMS Manage banners and website content
+Reports Export Excel, CSV, and PDF reports
+Settings Configure store and integration settings
+Audit Logs Track administrative activity
+🔐 Security
+Secure admin authentication with JWT
+Multi-factor authentication (MFA)
+Role-Based Access Control (RBAC) with granular permissions
+Password hashing
+Payment signature and Razorpay webhook verification
+Input validation and API protection
+Administrative security audit logs
+🧰 Tech Stack
+Layer Technology
+Frontend Next.js, React, TypeScript
+Backend NestJS, Node.js
+API REST API
+Database MongoDB
+ORM Prisma
+Styling Tailwind CSS
+Charts Recharts
+Payments Razorpay
+Image Storage Cloudinary
+Shipping Shiprocket / Delhivery
+Authentication JWT, MFA, RBAC
+API Docs Swagger / OpenAPI
+Testing Jest, E2E testing
+Version Control Git & GitHub
+Deployment Vercel / Render / MongoDB Atlas
+🏗️ Architecture
 
-| Layer | Technology |
-|---|---|
-| Frontend | Next.js, React, TypeScript |
-| Backend | NestJS, Node.js |
-| API | REST API |
-| Database | MongoDB |
-| ORM | Prisma |
-| UI Styling | Tailwind CSS |
-| Charts | Recharts |
-| Payments | Razorpay |
-| Image Storage | Cloudinary |
-| Shipping | Shiprocket / Delhivery |
-| Authentication | JWT, MFA, RBAC |
-| API Documentation | Swagger / OpenAPI |
-| Testing | Jest, E2E Testing |
-| Version Control | Git & GitHub |
-| Deployment | Vercel / Render / MongoDB Atlas |
+QSH Store is a decoupled monorepo.
 
-## 3. Project Architecture
-
-The project follows a decoupled monorepo structure.
-
-```text
+text
 QSH-STORE/
 │
 ├── apps/
-│   ├── web/                 # Next.js Storefront & Admin Dashboard
-│   │   ├── app/
-│   │   │   ├── (store)/     # Customer Storefront
-│   │   │   └── admin/       # Admin Dashboard
-│   │   ├── components/
-│   │   ├── hooks/
-│   │   └── lib/
-│   │
-│   └── api/                 # NestJS REST API
-│       ├── src/
-│       │   ├── auth/
-│       │   ├── users/
-│       │   ├── products/
-│       │   ├── categories/
-│       │   ├── cart/
-│       │   ├── wishlist/
-│       │   ├── orders/
-│       │   ├── payments/
-│       │   ├── coupons/
-│       │   ├── reviews/
-│       │   ├── inventory/
-│       │   ├── shipping/
-│       │   └── reports/
-│       └── prisma/
+│ ├── web/ # Next.js storefront & admin dashboard
+│ │ ├── app/
+│ │ │ ├── (store)/ # Customer storefront
+│ │ │ └── admin/ # Admin dashboard
+│ │ ├── components/
+│ │ ├── hooks/
+│ │ └── lib/
+│ │
+│ └── api/ # NestJS REST API
+│ ├── src/
+│ │ ├── auth/
+│ │ ├── users/
+│ │ ├── products/
+│ │ ├── categories/
+│ │ ├── cart/
+│ │ ├── wishlist/
+│ │ ├── orders/
+│ │ ├── payments/
+│ │ ├── coupons/
+│ │ ├── reviews/
+│ │ ├── inventory/
+│ │ ├── shipping/
+│ │ └── reports/
+│ └── prisma/
 │
 ├── packages/
-│   └── shared/              # Shared Types & Utilities
+│ └── shared/ # Shared types & utilities
 │
-├── infra/                   # Docker & Infrastructure
-│   └── docker-compose.yml
+├── infra/ # Docker & infrastructure
+│ └── docker-compose.yml
 │
 ├── .env.example
 ├── package.json
 └── README.md
-```
 
-*Note: This structure represents the intended organization. Keep folder names aligned with the actual repository.*
+Note: This shows the intended organization. Keep folder names aligned with the actual repository.
 
-## 4. Main Features
+🔌 External Integrations
+Integration Purpose
+Razorpay Online payment processing
+Cloudinary Product image storage
+Shiprocket Shipping and delivery
+Delhivery Courier and tracking
+Email service Order and account notifications
+SMS service OTP and order notifications
+Firebase Cloud Messaging Push notifications
+Sandbox vs. Live Modes
 
-### 4.1 Customer Storefront
+Each integration runs in sandbox or live mode depending on the credentials you configure.
 
-- Modern light and dark storefront design.
-- Dynamic homepage banners and promotional sections.
-- Product categories and subcategories.
-- Featured, best-selling, recommended, and latest products.
-- Product search with filters and sorting.
-- Product details with images and variants.
-- Variant-based pricing and stock availability.
-- PIN code delivery availability checker.
-- Verified-purchase product reviews.
-- Recently viewed products.
-- Newsletter subscription.
+Integration Without credentials (sandbox) With valid credentials (live)
+Razorpay Test verification Live payment verification
+Cloudinary Local upload storage Cloud image storage
+Shipping Simulated tracking Live courier tracking
+Email / SMS / FCM Sandbox logging Real notifications
 
-### 4.2 Shopping Cart & Checkout
+⚠️ Important: Sandbox or simulated operations are not successful live payments, actual courier bookings, or delivered notifications.
 
-- Add, update, and remove cart products.
-- Server-synchronized shopping cart.
-- Wishlist management.
-- Coupon code validation.
-- GST calculation.
-- Shipping charges and free-shipping rules.
-- Saved delivery addresses.
-- Multi-step checkout.
-- Razorpay online payments.
-- Cash on Delivery (COD).
-- Secure payment verification.
+Check the health endpoint or admin settings to see which integration modes are active.
 
-### 4.3 Orders & Customer Support
+✅ Prerequisites
+Node.js (LTS recommended)
+npm
+Git
+Docker Desktop
+MongoDB Compass (optional)
+VS Code
+Postman (optional)
+🚀 Getting Started
 
-- Order placement and management.
-- 10-stage order lifecycle timeline.
-- Shipment tracking integration.
-- Return and refund requests.
-- Customer profile management.
-- Address management.
-- Order history.
-- Support ticket portal.
-- Order and delivery notifications.
+1. Clone the repository
+   bash
+   git clone <YOUR_GITHUB_REPOSITORY_URL>
+   cd QSH-STORE
+2. Start MongoDB
+   bash
+   docker compose -f infra/docker-compose.yml up -d mongodb
 
-### 4.4 Admin Dashboard
+The local MongoDB service is configured as a single-node replica set, which is required for transactions.
 
-The admin dashboard provides centralized control over store operations.
+3. Configure environment variables
+   bash
+   cp .env.example apps/api/.env
+   cp .env.example apps/web/.env.local
 
-| Module | Functionality |
-|---|---|
-| Dashboard | Sales, orders, revenue and performance analytics |
-| Products | Create, update, delete and publish products |
-| Variants | Manage product sizes, colors, prices and stock |
-| Categories | Manage parent categories and subcategories |
-| Inventory | Stock tracking and low-stock alerts |
-| Orders | View and update customer orders |
-| Shipping | Assign shipments and manage tracking |
-| Customers | Customer information and moderation |
-| Payments | Payment records and transaction status |
-| Refunds | Manage refund requests |
-| Coupons | Create and manage discount codes |
-| Reviews | Moderate customer reviews |
-| Support | Manage customer support tickets |
-| CMS | Manage banners and website content |
-| Reports | Export Excel, CSV and PDF reports |
-| Settings | Configure store and integration settings |
-| Audit Logs | Track administrative activities |
+On Windows, copy these files manually. Then update the required variables in both folders.
 
-### 4.5 Security
-
-- Secure admin authentication.
-- Multi-factor authentication (MFA).
-- Role-Based Access Control (RBAC).
-- Granular permission management.
-- JWT-based authentication.
-- Password hashing.
-- Payment signature verification.
-- Razorpay webhook verification.
-- Input validation and API protection.
-- Administrative security audit logs.
-
-## 5. External Integrations
-
-| Integration | Purpose |
-|---|---|
-| Razorpay | Online payment processing |
-| Cloudinary | Product image storage |
-| Shiprocket | Shipping and delivery |
-| Delhivery | Courier and tracking |
-| Email Service | Order and account notifications |
-| SMS Service | OTP and order notifications |
-| Firebase Cloud Messaging | Push notifications |
-
-### Integration Modes
-
-The platform supports sandbox and live integration modes.
-
-- **Razorpay:** Uses test verification when credentials are unavailable and live verification when valid credentials are configured.
-- **Cloudinary:** Uses local upload storage when Cloudinary credentials are unavailable.
-- **Shipping:** Uses simulated tracking until live courier credentials are configured.
-- **Email, SMS and FCM:** Uses sandbox logging when the respective credentials are unavailable.
-
-**Important:** Sandbox or simulated operations do not represent successful live payments, actual courier bookings, or delivered notifications.
-
-Check the health endpoint or admin settings to inspect the configured integration modes.
-
-## 6. Prerequisites
-
-Install the following tools before starting development:
-
-- Node.js (LTS recommended)
-- npm
-- Git
-- Docker Desktop
-- MongoDB Compass (optional)
-- VS Code
-- Postman (optional)
-
-## 7. Quick Start – Local Development
-
-### Step 1: Clone the Repository
-
-```bash
-git clone <YOUR_GITHUB_REPOSITORY_URL>
-cd QSH-STORE
-```
-
-### Step 2: Start MongoDB
-
-```bash
-docker compose -f infra/docker-compose.yml up -d mongodb
-```
-
-The local MongoDB service is configured to initialize a single-node replica set.
-
-### Step 3: Configure Environment Variables
-
-Copy the environment example file:
-
-```bash
-cp .env.example apps/api/.env
-cp .env.example apps/web/.env.local
-```
-
-On Windows, you can copy these files manually.
-
-Update the required environment variables in both application folders.
-
-Example configuration:
-
-```env
+env
 DATABASE_URL="mongodb://localhost:27017/qsh_store?replicaSet=rs0"
 
 JWT_SECRET="your_secure_jwt_secret"
@@ -245,204 +214,130 @@ RAZORPAY_KEY_SECRET=""
 CLOUDINARY_CLOUD_NAME=""
 CLOUDINARY_API_KEY=""
 CLOUDINARY_API_SECRET=""
-```
 
-Use the actual variable names defined by the project. Never commit real secrets or production credentials to GitHub.
+Use the actual variable names defined in .env.example. Never commit real secrets or production credentials to GitHub.
 
-### Step 4: Install Dependencies
+4. Install dependencies
+   bash
+   npm install
+5. Build the shared package
+   bash
+   npm run build -w @qsh/shared
+6. Generate the Prisma client
+   bash
+   npm run prisma:generate -w @qsh/api
+7. Sync the database schema
+   bash
+   npm run prisma:push -w @qsh/api
+8. Seed initial data
+   bash
+   npm run prisma:seed -w @qsh/api
+9. Start the development servers
+   bash
+   npm run dev
+   🌐 Local URLs
+   Service URL
+   Customer Storefront http://localhost:3000
+   Admin Login http://localhost:3000/admin/login
+   REST API http://localhost:4000/api/v1
+   Swagger Docs http://localhost:4000/api/docs
+   API Health Check http://localhost:4000/api/v1/health
+   🗄️ Database
 
-```bash
-npm install
-```
+QSH Store uses MongoDB with Prisma ORM. The database holds:
 
-### Step 5: Generate Shared Package
+Users and authentication
+Products and variants
+Categories and subcategories
+Carts and wishlists
+Customer addresses
+Orders and order items
+Payments and refunds
+Coupons and discounts
+Product reviews
+Inventory records
+Shipping and tracking
+Support tickets
+Notifications
+Banners and CMS settings
+Administrative audit logs
 
-```bash
-npm run build -w @qsh/shared
-```
+Transactions: MongoDB transactions need a replica-set deployment. The local Docker setup provides one. In production, use MongoDB Atlas or another properly configured replica set.
 
-### Step 6: Generate Prisma Client
+Migration note: Moving from PostgreSQL to MongoDB creates a new database. Existing PostgreSQL data is not transferred automatically.
 
-```bash
-npm run prisma:generate -w @qsh/api
-```
+🧪 Testing
+Purpose Command
+Shared package tests npm run test -w @qsh/shared
+Backend unit tests npm run test -w @qsh/api
+Backend end-to-end tests npm run test:e2e -w @qsh/api
+Frontend type check npm run typecheck -w @qsh/web
+Frontend production build npm run build -w @qsh/web
+☁️ Deployment
+Component Suggested Platform
+Frontend Vercel
+Backend API Render
+Database MongoDB Atlas
+Image Storage Cloudinary
+Payment Gateway Razorpay
+Shipping Shiprocket / Delhivery
+Deployment checklist
+Push the latest source code to GitHub.
+Create a production MongoDB Atlas database.
+Deploy the NestJS backend API.
+Configure production environment variables.
+Generate the Prisma client and sync the database schema as required.
+Deploy the Next.js frontend.
+Set the frontend API URL.
+Configure payment and shipping credentials.
+Test authentication, checkout, payments, orders, and admin operations.
+Verify the production health endpoint.
 
-### Step 7: Synchronize Database Schema
+🔒 Production security: Change all default credentials, use strong secrets, enforce HTTPS, restrict database access, and disable development-only settings.
 
-```bash
-npm run prisma:push -w @qsh/api
-```
+🛡️ Security Guidelines
+Never upload .env files to GitHub.
+Keep API secrets on the backend only.
+Use separate credentials for development and production.
+Validate all incoming API requests.
+Verify payment signatures on the backend.
+Verify payment webhooks before updating order status.
+Apply permission checks to all protected admin operations.
+Use HTTPS in production.
+Back up the production database regularly.
+Avoid exposing customer information in logs.
+📦 Deliverables
+[x] Complete frontend source code
+[x] Complete backend source code
+[x] Shared package source code
+[x] MongoDB database configuration
+[x] Admin dashboard
+[x] REST API documentation (Swagger / OpenAPI)
+[x] Environment configuration example
+[x] Test cases and results
+[x] Installation and deployment documentation
+[x] GitHub repository
+[ ] Project screenshots
+[ ] Deployment links
+🗺️ Roadmap
+[ ] Android mobile application
+[ ] Advanced product recommendations
+[ ] AI-powered product search
+[ ] Advanced sales analytics
+[ ] Automated marketing notifications
+[ ] Multiple payment and shipping providers
+[ ] Multi-vendor marketplace capabilities
+📝 Important Notes
+The storefront and admin dashboard share the same backend API and MongoDB database.
+Live integrations require valid third-party credentials.
+Sandbox and simulated services must always be clearly identified.
+Production readiness depends on successful testing, security configuration, and live integration verification.
+📬 Contact
 
-### Step 8: Seed Initial Data
+Developed for Quick Solution Hub LLP
 
-```bash
-npm run prisma:seed -w @qsh/api
-```
+Project: QSH Store, Full-Stack E-Commerce Platform & Admin Dashboard
 
-### Step 9: Start Development Servers
+Stack: Next.js • NestJS • TypeScript • MongoDB • Prisma
 
-```bash
-npm run dev
-```
-
-## 8. Local Development URLs
-
-| Service | URL |
-|---|---|
-| Customer Storefront | http://localhost:3000 |
-| Admin Login | http://localhost:3000/admin/login |
-| REST API | http://localhost:4000/api/v1 |
-| Swagger Documentation | http://localhost:4000/api/docs |
-| API Health Check | http://localhost:4000/api/v1/health |
-
-## 9. Database & MongoDB
-
-QSH Store uses MongoDB as its primary database, with Prisma ORM for database access.
-
-The application manages data related to:
-
-- Users and authentication
-- Products and product variants
-- Categories and subcategories
-- Shopping carts and wishlists
-- Customer addresses
-- Orders and order items
-- Payments and refunds
-- Coupons and discounts
-- Product reviews
-- Inventory records
-- Shipping and tracking
-- Support tickets
-- Notifications
-- Banners and CMS settings
-- Administrative audit logs
-
-**MongoDB transactions:** MongoDB transactions require a replica-set deployment. The local Docker configuration provides a single-node replica set. For production, use MongoDB Atlas or another properly configured replica-set deployment.
-
-**Database migration:** Moving from PostgreSQL to MongoDB creates a new MongoDB database. Existing PostgreSQL data is not transferred automatically.
-
-## 10. Testing
-
-Run the following commands to verify the project.
-
-### Shared Package Tests
-
-```bash
-npm run test -w @qsh/shared
-```
-
-### Backend Tests
-
-```bash
-npm run test -w @qsh/api
-```
-
-### Backend End-to-End Tests
-
-```bash
-npm run test:e2e -w @qsh/api
-```
-
-### Frontend Type Checking
-
-```bash
-npm run typecheck -w @qsh/web
-```
-
-### Frontend Production Build
-
-```bash
-npm run build -w @qsh/web
-```
-
-## 11. Deployment
-
-The application can be deployed using the following services.
-
-| Component | Suggested Platform |
-|---|---|
-| Frontend | Vercel |
-| Backend API | Render |
-| Database | MongoDB Atlas |
-| Image Storage | Cloudinary |
-| Payment Gateway | Razorpay |
-| Shipping | Shiprocket / Delhivery |
-
-### Deployment Steps
-
-1. Push the latest source code to GitHub.
-2. Create a production MongoDB Atlas database.
-3. Deploy the NestJS backend API.
-4. Configure production environment variables.
-5. Generate and synchronize the Prisma client and database schema as required.
-6. Deploy the Next.js frontend.
-7. Configure the frontend API URL.
-8. Configure payment and shipping credentials.
-9. Test authentication, checkout, payments, orders, and admin operations.
-10. Verify the production health endpoint.
-
-**Production Security:** Change all default credentials, use strong secrets, configure HTTPS, restrict database access, and disable development-only settings.
-
-## 12. Environment & Security Guidelines
-
-- Never upload `.env` files to GitHub.
-- Keep API secrets on the backend.
-- Use separate credentials for development and production.
-- Validate all incoming API requests.
-- Verify payment signatures on the backend.
-- Verify payment webhooks before updating order status.
-- Apply permissions to protected admin operations.
-- Use HTTPS in production.
-- Regularly back up the production database.
-- Avoid exposing customer information in logs.
-
-## 13. Project Deliverables
-
-- Complete frontend source code.
-- Complete backend source code.
-- Shared package source code.
-- MongoDB database configuration.
-- Admin dashboard.
-- REST API documentation.
-- Environment configuration example.
-- Test cases and test results.
-- Installation and deployment documentation.
-- GitHub repository.
-- Project screenshots.
-- Deployment links.
-
-## 14. Future Enhancements
-
-- Android mobile application.
-- Advanced product recommendations.
-- AI-powered product search.
-- Advanced sales analytics.
-- Automated marketing notifications.
-- Multiple payment and shipping providers.
-- Multi-vendor marketplace capabilities.
-
-## 15. Important Notes
-
-- The customer storefront and admin dashboard use the same backend API.
-- Both interfaces share the same MongoDB database.
-- Live integrations require valid third-party credentials.
-- Sandbox and simulated services must be clearly identified.
-- Actual production readiness depends on successful testing, security configuration, and live integration verification.
-
----
-
-## Developed For
-
-**Quick Solution Hub LLP**  
-Website: https://quicksolutionhub.in
-
-**Project:** QSH Store – Full-Stack E-Commerce Platform & Admin Dashboard
-
-**Technology:** Next.js • NestJS • TypeScript • MongoDB • Prisma
-
----
-
-*This README provides the project overview, setup instructions, architecture, features, testing commands, and deployment guidance.*
-:::#   Q S H _ P r o j e c t  
- #   Q S H _ P r o j e c t  
- 
+⭐ Built with care for Quick Solution Hub LLP ⭐
