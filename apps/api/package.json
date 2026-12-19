@@ -4,6 +4,7 @@
   "private": true,
   "description": "QSH Store NestJS REST API Backend",
   "scripts": {
+    "prebuild": "npm run build -w @qsh/shared",
     "build": "nest build",
     "dev": "nest start --watch",
     "start": "node dist/src/main.js",
