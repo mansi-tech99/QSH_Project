@@ -33,13 +33,25 @@ export const loginSchema = z.object({
 
 export const sendOtpSchema = z.object({
   identifier: z.string().trim().min(5, 'Mobile number or email is required'),
-  purpose: z.enum(['MOBILE_VERIFICATION', 'PASSWORD_RESET', 'ADMIN_MFA']),
+  purpose: z.enum([
+    'MOBILE_VERIFICATION',
+    'EMAIL_VERIFICATION',
+    'PASSWORD_RESET',
+    'ADMIN_MFA',
+    'LOGIN',
+  ]),
 });
 
 export const verifyOtpSchema = z.object({
   identifier: z.string().trim().min(5),
   code: z.string().trim().length(6, 'OTP must be 6 digits'),
-  purpose: z.enum(['MOBILE_VERIFICATION', 'PASSWORD_RESET', 'ADMIN_MFA']),
+  purpose: z.enum([
+    'MOBILE_VERIFICATION',
+    'EMAIL_VERIFICATION',
+    'PASSWORD_RESET',
+    'ADMIN_MFA',
+    'LOGIN',
+  ]),
 });
 
 export const forgotPasswordSchema = z.object({

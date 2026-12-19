@@ -4,7 +4,6 @@ import { ApiTags } from '@nestjs/swagger';
 import { IntegrationModeStatus } from '@qsh/shared';
 import { Public } from '../../common/decorators/auth.decorators';
 import { CloudinaryService } from '../../common/services/cloudinary.service';
-import { RedisService } from '../../common/services/redis.service';
 import { PrismaService } from '../../prisma/prisma.service';
 
 @ApiTags('System Health & Integrations')
@@ -12,7 +11,6 @@ import { PrismaService } from '../../prisma/prisma.service';
 export class HealthController {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly redis: RedisService,
     private readonly cloudinary: CloudinaryService,
     private readonly config: ConfigService,
   ) {}
@@ -22,7 +20,7 @@ export class HealthController {
   async getHealth() {
     let dbConnected = false;
     try {
-      await this.prisma.$queryRaw`SELECT 1`;
+      await this.prisma.$runCommandRaw({ ping: 1 });
       dbConnected = true;
     } catch {
       dbConnected = false;
@@ -30,19 +28,10 @@ export class HealthController {
 
     const integrations: IntegrationModeStatus[] = [
       {
-        service: 'PostgreSQL',
+        service: 'MongoDB',
         mode: dbConnected ? 'live' : 'sandbox',
         configured: dbConnected,
-        details: dbConnected ? 'Connected via Prisma' : 'Waiting for PostgreSQL connection',
-      },
-      {
-        service: 'Redis',
-        mode: this.redis.getMode(),
-        configured: this.redis.getMode() === 'live',
-        details:
-          this.redis.getMode() === 'live'
-            ? 'Connected to Redis'
-            : 'In-memory cache fallback active',
+        details: dbConnected ? 'Connected via Prisma' : 'Waiting for MongoDB connection',
       },
       {
         service: 'Cloudinary',
@@ -75,9 +64,37 @@ export class HealthController {
         details: 'Simulated courier tracking flagged isSimulated=true when credentials unset',
       },
       {
-        service: 'Email / SMS / Push',
-        mode: this.config.get('SMTP_HOST') || this.config.get('SMS_API_KEY') ? 'live' : 'sandbox',
-        configured: Boolean(this.config.get('SMTP_HOST') || this.config.get('SMS_API_KEY')),
+        service: 'Email (SMTP)',
+        mode:
+          this.config.get('SMTP_HOST') &&
+          this.config.get('SMTP_USER') &&
+          this.config.get('SMTP_PASS')
+            ? 'live'
+            : 'sandbox',
+        configured: Boolean(
+          this.config.get('SMTP_HOST') &&
+            this.config.get('SMTP_USER') &&
+            this.config.get('SMTP_PASS'),
+        ),
+      },
+      {
+        service: 'SMS / OTP',
+        mode:
+          this.config.get<string>('MSG91_AUTH_KEY')?.trim() &&
+          this.config.get<string>('MSG91_OTP_TEMPLATE_ID')?.trim()
+            ? 'live'
+            : 'sandbox',
+        configured: Boolean(
+          this.config.get<string>('MSG91_AUTH_KEY')?.trim() &&
+            this.config.get<string>('MSG91_OTP_TEMPLATE_ID')?.trim(),
+        ),
+        details:
+          'Live OTP delivery uses MSG91 when both the auth key and approved OTP template are configured.',
+      },
+      {
+        service: 'Push (FCM)',
+        mode: 'sandbox',
+        configured: false,
       },
       {
         service: 'Sentry',

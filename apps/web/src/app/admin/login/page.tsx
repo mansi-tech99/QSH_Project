@@ -8,6 +8,7 @@ import { ThemeToggle } from '@/components/layout/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { AuthUser, useAuthStore } from '@/stores/auth-store';
 
@@ -114,8 +115,7 @@ export default function AdminLoginPage() {
               </div>
               <div className="space-y-1.5">
                 <label className="text-sm font-medium">Password</label>
-                <Input
-                  type="password"
+                <PasswordInput
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"

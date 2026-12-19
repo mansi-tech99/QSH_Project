@@ -9,6 +9,11 @@ import {
   fromPaise,
   toPaise,
 } from '@qsh/shared';
+import {
+  notDeletedCoupon,
+  notDeletedProduct,
+  notDeletedVariant,
+} from '../../common/utils/mongo-null-filters';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 
@@ -18,7 +23,7 @@ export class CouponsService {
 
   async listAdmin() {
     return this.prisma.coupon.findMany({
-      where: { deletedAt: null },
+      where: { AND: [notDeletedCoupon] },
       include: {
         eligibleProducts: { include: { product: { select: { id: true, name: true } } } },
         eligibleCategories: { include: { category: { select: { id: true, name: true } } } },
@@ -90,7 +95,7 @@ export class CouponsService {
   }) {
     const cleanCode = params.code.trim().toUpperCase();
     const coupon = await this.prisma.coupon.findFirst({
-      where: { code: cleanCode, deletedAt: null, isActive: true },
+      where: { AND: [notDeletedCoupon, { code: cleanCode, isActive: true }] },
       include: {
         eligibleProducts: true,
         eligibleCategories: true,
@@ -295,8 +300,11 @@ export class CartService {
   async addItem(userId: string, dto: { productId: string; variantId?: string; quantity?: number }) {
     const qty = Math.max(1, dto.quantity ?? 1);
     const product = await this.prisma.product.findFirst({
-      where: { id: dto.productId, deletedAt: null, isPublished: true },
-      include: { variants: { where: { deletedAt: null, isActive: true }, include: { inventory: true } }, inventories: true },
+      where: { AND: [notDeletedProduct, { id: dto.productId, isPublished: true }] },
+      include: {
+        variants: { where: { AND: [notDeletedVariant], isActive: true }, include: { inventory: true } },
+        inventories: true,
+      },
     });
     if (!product) throw new NotFoundException('Product not found or unavailable');
 

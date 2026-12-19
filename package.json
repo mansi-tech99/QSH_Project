@@ -16,7 +16,7 @@
     "typecheck": "npm run typecheck -w @qsh/shared && npm run typecheck -w @qsh/api && npm run typecheck -w @qsh/web",
     "test": "npm run test -w @qsh/shared && npm run test -w @qsh/api && npm run test -w @qsh/web",
     "prisma:generate": "npm run prisma:generate -w @qsh/api",
-    "prisma:migrate": "npm run prisma:migrate -w @qsh/api",
+    "prisma:push": "npm run prisma:push -w @qsh/api",
     "prisma:seed": "npm run prisma:seed -w @qsh/api"
   },
   "devDependencies": {

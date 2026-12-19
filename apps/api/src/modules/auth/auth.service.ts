@@ -4,15 +4,23 @@ import {
   ForbiddenException,
   Injectable,
   Logger,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { OtpPurpose, User, UserType } from '@prisma/client';
 import { normalizeIndianMobile } from '@qsh/shared';
+import {
+  activeAuthSession,
+  notDeletedUser,
+  unconsumedOtp,
+} from '../../common/utils/mongo-null-filters';
 import { CryptoService } from '../../common/services/crypto.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { Msg91OtpService } from './msg91-otp.service';
 import {
   AdminLoginDto,
   ForgotPasswordDto,
@@ -31,6 +39,8 @@ export interface SessionMeta {
   deviceName?: string;
 }
 
+type OtpDeliveryChannel = 'email' | 'sms';
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -41,6 +51,8 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
     private readonly auditLogs: AuditLogsService,
+    private readonly notifications: NotificationsService,
+    private readonly msg91Otp: Msg91OtpService,
   ) {}
 
   private getAccessSecret(): string {
@@ -71,39 +83,77 @@ export class AuthService {
     };
   }
 
-  private async createOtpRecord(identifier: string, purpose: OtpPurpose) {
+  private async createOtpRecord(
+    identifier: string,
+    purpose: OtpPurpose,
+    smsMobile: string | null = identifier,
+    channel: OtpDeliveryChannel = identifier.includes('@') ? 'email' : 'sms',
+  ) {
+    const isProduction = this.config.get<string>('NODE_ENV') === 'production';
+    const providerConfigured =
+      channel === 'email'
+        ? this.notifications.isEmailConfigured()
+        : this.msg91Otp.isConfigured();
+    const smsDestination = smsMobile ?? identifier;
+    if (isProduction && !providerConfigured) {
+      throw new ServiceUnavailableException(
+        `OTP delivery is unavailable because ${channel === 'email' ? 'SMTP email' : 'MSG91 SMS'} is not configured.`,
+      );
+    }
+
+    if (channel === 'sms' && smsDestination.includes('@')) {
+      throw new ServiceUnavailableException(
+        'Enter a mobile number to receive an SMS verification code.',
+      );
+    }
+
     const code = this.crypto.generateNumericOtp(6);
     const codeHash = this.crypto.sha256(`${identifier}:${purpose}:${code}`);
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
 
     // Invalidate previous unused OTPs for same identifier & purpose
     await this.prisma.otpVerification.updateMany({
-      where: { identifier, purpose, consumedAt: null },
+      where: { AND: [{ identifier, purpose }, unconsumedOtp] },
       data: { consumedAt: new Date() },
     });
 
-    await this.prisma.otpVerification.create({
+    const otpRecord = await this.prisma.otpVerification.create({
       data: { identifier, purpose, codeHash, expiresAt },
     });
 
-    const smsConfigured = Boolean(this.config.get<string>('SMS_API_KEY'));
-    const smtpConfigured = Boolean(this.config.get<string>('SMTP_HOST'));
+    if (providerConfigured) {
+      try {
+        if (channel === 'email') {
+          await this.notifications.sendOtpEmail(identifier, code, purpose);
+        } else {
+          await this.msg91Otp.sendOtp(smsDestination, code);
+        }
+      } catch (error) {
+        await this.prisma.otpVerification.update({
+          where: { id: otpRecord.id },
+          data: { consumedAt: new Date() },
+        });
+        throw error;
+      }
 
-    if (!smsConfigured && !smtpConfigured) {
-      this.logger.warn(`[SANDBOX OTP] ${purpose} for ${identifier}: ${code}`);
+      return {
+        mode: 'live' as const,
+        expiresAt,
+      };
     }
 
+    this.logger.warn(`[SANDBOX OTP] ${purpose}: ${code}`);
+
     return {
-      mode: smsConfigured || smtpConfigured ? ('live' as const) : ('sandbox' as const),
+      mode: 'sandbox' as const,
       expiresAt,
-      // Only exposed in non-production sandbox mode so local QA can test OTP flows without paid SMS gateway
-      ...(process.env.NODE_ENV !== 'production' && !smsConfigured ? { sandboxOtp: code } : {}),
+      sandboxOtp: code,
     };
   }
 
   private async verifyOtpCode(identifier: string, purpose: OtpPurpose, code: string) {
     const record = await this.prisma.otpVerification.findFirst({
-      where: { identifier, purpose, consumedAt: null },
+      where: { AND: [{ identifier, purpose }, unconsumedOtp] },
       orderBy: { createdAt: 'desc' },
     });
 
@@ -223,12 +273,25 @@ export class AuthService {
       },
     });
 
-    const otpMeta = await this.createOtpRecord(mobile, OtpPurpose.MOBILE_VERIFICATION);
+    const verificationChannel = dto.verificationChannel ?? 'mobile';
+    const otpIdentifier = verificationChannel === 'email' ? email : mobile;
+    const otpPurpose =
+      verificationChannel === 'email'
+        ? OtpPurpose.EMAIL_VERIFICATION
+        : OtpPurpose.MOBILE_VERIFICATION;
+    const otpMeta = await this.createOtpRecord(
+      otpIdentifier,
+      otpPurpose,
+      mobile,
+      verificationChannel === 'email' ? 'email' : 'sms',
+    );
     const tokens = await this.issueSessionTokens(user, meta, true);
 
     return {
       user: this.sanitizeUser(user),
       otpDelivery: otpMeta,
+      otpIdentifier,
+      otpPurpose,
       tokens,
     };
   }
@@ -240,8 +303,10 @@ export class AuthService {
 
     const user = await this.prisma.user.findFirst({
       where: {
-        deletedAt: null,
-        ...(isEmail ? { email: identifier } : { mobile: identifier }),
+        AND: [
+          notDeletedUser,
+          isEmail ? { email: identifier } : { mobile: identifier },
+        ],
       },
     });
 
@@ -272,8 +337,64 @@ export class AuthService {
 
   async sendOtp(dto: SendOtpDto) {
     const raw = dto.identifier.trim();
-    const identifier = raw.includes('@') ? raw.toLowerCase() : normalizeIndianMobile(raw);
-    const delivery = await this.createOtpRecord(identifier, dto.purpose);
+    const isEmail = raw.includes('@');
+    const identifier = isEmail ? raw.toLowerCase() : normalizeIndianMobile(raw);
+    const channel: OtpDeliveryChannel = isEmail ? 'email' : 'sms';
+
+    if (dto.purpose === OtpPurpose.EMAIL_VERIFICATION && !isEmail) {
+      throw new BadRequestException('Enter an email address to receive an email verification code.');
+    }
+    if (dto.purpose === OtpPurpose.MOBILE_VERIFICATION && isEmail) {
+      throw new BadRequestException('Enter a mobile number to receive an SMS verification code.');
+    }
+
+    if (dto.purpose === OtpPurpose.LOGIN) {
+      const providerConfigured =
+        channel === 'email'
+          ? this.notifications.isEmailConfigured()
+          : this.msg91Otp.isConfigured();
+      if (this.config.get<string>('NODE_ENV') === 'production' && !providerConfigured) {
+        throw new ServiceUnavailableException(
+          `OTP delivery is unavailable because ${channel === 'email' ? 'SMTP email' : 'MSG91 SMS'} is not configured.`,
+        );
+      }
+
+      const user = await this.prisma.user.findFirst({
+        where: {
+          AND: [
+            notDeletedUser,
+            { userType: UserType.CUSTOMER },
+            isEmail ? { email: identifier } : { mobile: identifier },
+          ],
+        },
+      });
+
+      if (!user || user.status !== 'ACTIVE') {
+        const delivery = providerConfigured
+          ? { mode: 'live' as const, expiresAt: new Date(Date.now() + 10 * 60 * 1000) }
+          : {
+              mode: 'sandbox' as const,
+              expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+              sandboxOtp: this.crypto.generateNumericOtp(6),
+            };
+        return {
+          identifier,
+          purpose: dto.purpose,
+          ...delivery,
+          message: 'If an active customer account matches, a sign-in code has been sent.',
+        };
+      }
+
+      const delivery = await this.createOtpRecord(identifier, dto.purpose, identifier, channel);
+      return {
+        identifier,
+        purpose: dto.purpose,
+        ...delivery,
+        message: 'If an active customer account matches, a sign-in code has been sent.',
+      };
+    }
+
+    const delivery = await this.createOtpRecord(identifier, dto.purpose, identifier, channel);
     return {
       identifier,
       purpose: dto.purpose,
@@ -282,18 +403,53 @@ export class AuthService {
     };
   }
 
-  async verifyOtp(dto: VerifyOtpDto) {
+  async verifyOtp(dto: VerifyOtpDto, meta: SessionMeta = {}) {
     const raw = dto.identifier.trim();
     const identifier = raw.includes('@') ? raw.toLowerCase() : normalizeIndianMobile(raw);
 
     await this.verifyOtpCode(identifier, dto.purpose, dto.code);
 
-    if (dto.purpose === OtpPurpose.MOBILE_VERIFICATION) {
-      const user = await this.prisma.user.findFirst({ where: { mobile: identifier } });
+    if (dto.purpose === OtpPurpose.LOGIN) {
+      const user = await this.prisma.user.findFirst({
+        where: {
+          AND: [
+            notDeletedUser,
+            { userType: UserType.CUSTOMER },
+            identifier.includes('@') ? { email: identifier } : { mobile: identifier },
+          ],
+        },
+      });
+      if (!user || user.status !== 'ACTIVE') {
+        throw new UnauthorizedException('Invalid or expired sign-in code.');
+      }
+
+      const tokens = await this.issueSessionTokens(user, meta, true);
+      return {
+        verified: true,
+        identifier,
+        purpose: dto.purpose,
+        user: this.sanitizeUser(user),
+        tokens,
+      };
+    }
+
+    if (
+      dto.purpose === OtpPurpose.MOBILE_VERIFICATION ||
+      dto.purpose === OtpPurpose.EMAIL_VERIFICATION
+    ) {
+      const user = await this.prisma.user.findFirst({
+        where:
+          dto.purpose === OtpPurpose.EMAIL_VERIFICATION
+            ? { AND: [notDeletedUser, { email: identifier }] }
+            : { AND: [notDeletedUser, { mobile: identifier }] },
+      });
       if (user) {
         await this.prisma.user.update({
           where: { id: user.id },
-          data: { mobileVerifiedAt: new Date() },
+          data:
+            dto.purpose === OtpPurpose.EMAIL_VERIFICATION
+              ? { emailVerifiedAt: new Date() }
+              : { mobileVerifiedAt: new Date() },
         });
       }
     }
@@ -308,8 +464,10 @@ export class AuthService {
 
     const user = await this.prisma.user.findFirst({
       where: {
-        deletedAt: null,
-        ...(isEmail ? { email: identifier } : { mobile: identifier }),
+        AND: [
+          notDeletedUser,
+          isEmail ? { email: identifier } : { mobile: identifier },
+        ],
       },
     });
 
@@ -321,7 +479,11 @@ export class AuthService {
       };
     }
 
-    const delivery = await this.createOtpRecord(identifier, OtpPurpose.PASSWORD_RESET);
+    const delivery = await this.createOtpRecord(
+      identifier,
+      OtpPurpose.PASSWORD_RESET,
+      user.mobile,
+    );
     return {
       sent: true,
       message: 'If an account matches this identifier, a reset code has been sent.',
@@ -338,8 +500,10 @@ export class AuthService {
 
     const user = await this.prisma.user.findFirst({
       where: {
-        deletedAt: null,
-        ...(isEmail ? { email: identifier } : { mobile: identifier }),
+        AND: [
+          notDeletedUser,
+          isEmail ? { email: identifier } : { mobile: identifier },
+        ],
       },
     });
 
@@ -353,7 +517,7 @@ export class AuthService {
       }),
       // Revoke all active sessions after password reset
       this.prisma.authSession.updateMany({
-        where: { userId: user.id, revokedAt: null },
+        where: { AND: [{ userId: user.id }, activeAuthSession] },
         data: { revokedAt: new Date() },
       }),
     ]);
@@ -454,7 +618,12 @@ export class AuthService {
         }
       } else {
         // Issue short-lived MFA challenge + send fallback 6-digit MFA OTP
-        const otpMeta = await this.createOtpRecord(email, OtpPurpose.ADMIN_MFA);
+        const otpMeta = await this.createOtpRecord(
+          email,
+          OtpPurpose.ADMIN_MFA,
+          user.mobile,
+          'sms',
+        );
         const mfaChallengeToken = await this.jwt.signAsync(
           { sub: user.id, email, purpose: 'ADMIN_MFA_CHALLENGE' },
           { secret: this.getAccessSecret(), expiresIn: '5m' },
@@ -594,7 +763,9 @@ export class AuthService {
 
   async listActiveSessions(userId: string) {
     return this.prisma.authSession.findMany({
-      where: { userId, revokedAt: null, expiresAt: { gt: new Date() } },
+      where: {
+        AND: [{ userId }, activeAuthSession, { expiresAt: { gt: new Date() } }],
+      },
       select: {
         id: true,
         deviceName: true,

@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { formatCurrency } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth-store';
@@ -275,15 +276,13 @@ export default function MyAccountPage() {
           </CardHeader>
           <CardContent>
             <form onSubmit={changePassword} className="space-y-3">
-              <Input
-                type="password"
+              <PasswordInput
                 placeholder="Current Password"
                 value={passwords.currentPassword}
                 onChange={(e) => setPasswords({ ...passwords, currentPassword: e.target.value })}
                 required
               />
-              <Input
-                type="password"
+              <PasswordInput
                 placeholder="New Strong Password"
                 value={passwords.newPassword}
                 onChange={(e) => setPasswords({ ...passwords, newPassword: e.target.value })}

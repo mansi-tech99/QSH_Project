@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { apiRequest, ApiError } from '@/lib/api-client';
 
 export default function ForgotPasswordPage() {
@@ -91,8 +92,7 @@ export default function ForgotPasswordPage() {
                 maxLength={6}
                 required
               />
-              <Input
-                type="password"
+              <PasswordInput
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="New strong password"

@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { apiRequest, ApiError } from '@/lib/api-client';
 
 export default function AdminUsersAndRbacPage() {
@@ -95,8 +96,7 @@ export default function AdminUsersAndRbacPage() {
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
                 required
               />
-              <Input
-                type="password"
+              <PasswordInput
                 placeholder="Initial Strong Password"
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}

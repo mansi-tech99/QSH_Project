@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { AuthUser, useAuthStore } from '@/stores/auth-store';
 
@@ -21,7 +22,9 @@ export default function RegisterPage() {
   const router = useRouter();
   const setUser = useAuthStore((s) => s.setUser);
   const [step, setStep] = useState<'form' | 'otp'>('form');
-  const [registeredMobile, setRegisteredMobile] = useState('');
+  const [verificationChannel, setVerificationChannel] = useState<'email' | 'mobile'>('mobile');
+  const [otpIdentifier, setOtpIdentifier] = useState('');
+  const [otpPurpose, setOtpPurpose] = useState('MOBILE_VERIFICATION');
   const [sandboxOtpHint, setSandboxOtpHint] = useState<string | undefined>();
   const [otpCode, setOtpCode] = useState('');
   const [verifying, setVerifying] = useState(false);
@@ -37,15 +40,20 @@ export default function RegisterPage() {
       const res = await apiRequest<{
         user: AuthUser;
         otpDelivery?: { sandboxOtp?: string };
+        otpIdentifier: string;
+        otpPurpose: string;
       }>('/auth/register', {
         method: 'POST',
-        body: JSON.stringify(values),
+        body: JSON.stringify({ ...values, verificationChannel }),
       });
       setUser(res.user);
-      setRegisteredMobile(res.user.mobile || values.mobile);
+      setOtpIdentifier(res.otpIdentifier);
+      setOtpPurpose(res.otpPurpose);
       setSandboxOtpHint(res.otpDelivery?.sandboxOtp);
       setStep('otp');
-      toast.success('Account created! Verify your mobile number with the 6-digit OTP.');
+      toast.success(
+        `Account created! Verify your ${verificationChannel === 'email' ? 'email' : 'mobile number'} with the 6-digit code.`,
+      );
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Registration failed');
     }
@@ -58,12 +66,14 @@ export default function RegisterPage() {
       await apiRequest('/auth/otp/verify', {
         method: 'POST',
         body: JSON.stringify({
-          identifier: registeredMobile,
+          identifier: otpIdentifier,
           code: otpCode,
-          purpose: 'MOBILE_VERIFICATION',
+          purpose: otpPurpose,
         }),
       });
-      toast.success('Mobile number verified!');
+      toast.success(
+        verificationChannel === 'email' ? 'Email verified!' : 'Mobile number verified!',
+      );
       router.push('/account');
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'OTP verification failed');
@@ -77,12 +87,16 @@ export default function RegisterPage() {
       <Card>
         <CardHeader>
           <CardTitle className="text-2xl">
-            {step === 'form' ? 'Create your QSH Store account' : 'Verify mobile number'}
+            {step === 'form'
+              ? 'Create your QSH Store account'
+              : verificationChannel === 'email'
+                ? 'Verify your email'
+                : 'Verify your mobile number'}
           </CardTitle>
           <CardDescription>
             {step === 'form'
               ? 'Join Quick Solution Hub LLP for fast checkout and live order tracking.'
-              : `Enter the 6-digit verification code sent to ${registeredMobile}`}
+              : `Enter the 6-digit verification code sent to ${otpIdentifier}`}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -108,9 +122,32 @@ export default function RegisterPage() {
                 {errors.mobile && <p className="text-xs text-rose-500">{errors.mobile.message}</p>}
               </div>
 
+              <div className="space-y-2">
+                <p className="text-sm font-medium">Send verification code to</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    type="button"
+                    variant={verificationChannel === 'email' ? 'accent' : 'outline'}
+                    onClick={() => setVerificationChannel('email')}
+                  >
+                    Email
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={verificationChannel === 'mobile' ? 'accent' : 'outline'}
+                    onClick={() => setVerificationChannel('mobile')}
+                  >
+                    Phone
+                  </Button>
+                </div>
+              </div>
+
               <div className="space-y-1">
                 <label className="text-sm font-medium">Password</label>
-                <Input type="password" placeholder="Min 8 chars, mixed case & symbol" {...register('password')} />
+                <PasswordInput
+                  placeholder="Min 8 chars, mixed case & symbol"
+                  {...register('password')}
+                />
                 {errors.password && (
                   <p className="text-xs text-rose-500">{errors.password.message}</p>
                 )}
@@ -127,7 +164,7 @@ export default function RegisterPage() {
                 <span>
                   {sandboxOtpHint
                     ? `Sandbox OTP preview (dev mode): ${sandboxOtpHint}`
-                    : 'Please check your SMS messages for your 6-digit OTP.'}
+                    : `Please check your ${verificationChannel === 'email' ? 'email inbox' : 'SMS messages'} for your 6-digit code.`}
                 </span>
               </div>
               <Input

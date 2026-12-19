@@ -132,8 +132,24 @@ export class AuthController {
   @SkipCsrf()
   @HttpCode(HttpStatus.OK)
   @Post('otp/verify')
-  verifyOtp(@Body() dto: VerifyOtpDto) {
-    return this.authService.verifyOtp(dto);
+  async verifyOtp(
+    @Body() dto: VerifyOtpDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.authService.verifyOtp(dto, this.extractMeta(req));
+    if ('tokens' in result && result.tokens && 'user' in result && result.user) {
+      this.setAuthCookies(res, result.tokens);
+      const isMobile = req.headers['x-client-type'] === 'mobile';
+      return {
+        verified: result.verified,
+        user: result.user,
+        csrfToken: result.tokens.csrfToken,
+        ...(isMobile ? { tokens: result.tokens } : {}),
+      };
+    }
+
+    return result;
   }
 
   @Public()

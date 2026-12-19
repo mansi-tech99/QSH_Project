@@ -3,6 +3,7 @@ import { OtpPurpose } from '@prisma/client';
 import {
   IsEmail,
   IsEnum,
+  IsIn,
   IsOptional,
   IsString,
   Length,
@@ -37,6 +38,11 @@ export class RegisterDto {
     message: 'Password must include uppercase, lowercase, number, and special character',
   })
   password!: string;
+
+  @ApiPropertyOptional({ enum: ['email', 'mobile'], default: 'mobile' })
+  @IsOptional()
+  @IsIn(['email', 'mobile'])
+  verificationChannel?: 'email' | 'mobile';
 }
 
 export class LoginDto {
@@ -57,7 +63,7 @@ export class LoginDto {
 }
 
 export class SendOtpDto {
-  @ApiProperty({ example: '+919876543210' })
+  @ApiProperty({ example: 'aarav@example.com or +919876543210' })
   @IsString()
   @MinLength(5)
   identifier!: string;

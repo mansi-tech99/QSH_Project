@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { notDeletedCategory, notDeletedProduct } from '../../common/utils/mongo-null-filters';
 import { PrismaService } from '../../prisma/prisma.service';
-import { RedisService } from '../../common/services/redis.service';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { CreateCategoryDto, UpdateCategoryDto } from './categories.dto';
 
@@ -8,7 +8,6 @@ import { CreateCategoryDto, UpdateCategoryDto } from './categories.dto';
 export class CategoriesService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly redis: RedisService,
     private readonly auditLogs: AuditLogsService,
   ) {}
 
@@ -20,33 +19,42 @@ export class CategoriesService {
   }
 
   async listPublicTree() {
-    const cacheKey = 'categories:public';
-    const cached = await this.redis.get(cacheKey);
-    if (cached) return JSON.parse(cached);
-
-    const categories = await this.prisma.category.findMany({
-      where: { deletedAt: null, isActive: true, parentId: null },
+    return this.prisma.category.findMany({
+      where: {
+        AND: [
+          notDeletedCategory,
+          { OR: [{ parentId: null }, { parentId: { isSet: false } }] },
+        ],
+        isActive: true,
+      },
       include: {
         children: {
-          where: { deletedAt: null, isActive: true },
+          where: { AND: [notDeletedCategory], isActive: true },
           orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-          include: { _count: { select: { products: { where: { isPublished: true, deletedAt: null } } } } },
+          include: {
+            _count: {
+              select: {
+                products: { where: { AND: [notDeletedProduct], isPublished: true } },
+              },
+            },
+          },
         },
-        _count: { select: { products: { where: { isPublished: true, deletedAt: null } } } },
+        _count: {
+          select: {
+            products: { where: { AND: [notDeletedProduct], isPublished: true } },
+          },
+        },
       },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
     });
-
-    await this.redis.set(cacheKey, JSON.stringify(categories), 180);
-    return categories;
   }
 
   async getBySlug(slug: string) {
     const category = await this.prisma.category.findFirst({
-      where: { slug, deletedAt: null, isActive: true },
+      where: { slug, AND: [notDeletedCategory], isActive: true },
       include: {
         parent: true,
-        children: { where: { deletedAt: null, isActive: true } },
+        children: { where: { AND: [notDeletedCategory], isActive: true } },
       },
     });
     if (!category) throw new NotFoundException('Category not found');
@@ -55,7 +63,7 @@ export class CategoriesService {
 
   async listAdmin() {
     return this.prisma.category.findMany({
-      where: { deletedAt: null },
+      where: { AND: [notDeletedCategory] },
       include: {
         parent: { select: { id: true, name: true } },
         _count: { select: { products: true, children: true } },
@@ -81,7 +89,6 @@ export class CategoriesService {
       },
     });
 
-    await this.redis.del('categories:public');
     await this.auditLogs.record({
       actorAdminId,
       actorEmail,
@@ -94,7 +101,7 @@ export class CategoriesService {
   }
 
   async update(id: string, dto: UpdateCategoryDto, actorAdminId: string, actorEmail: string) {
-    const existing = await this.prisma.category.findFirst({ where: { id, deletedAt: null } });
+    const existing = await this.prisma.category.findFirst({ where: { id, AND: [notDeletedCategory] } });
     if (!existing) throw new NotFoundException('Category not found');
 
     const updated = await this.prisma.category.update({
@@ -102,7 +109,6 @@ export class CategoriesService {
       data: dto,
     });
 
-    await this.redis.del('categories:public');
     await this.auditLogs.record({
       actorAdminId,
       actorEmail,
@@ -115,7 +121,7 @@ export class CategoriesService {
   }
 
   async remove(id: string, actorAdminId: string, actorEmail: string) {
-    const existing = await this.prisma.category.findFirst({ where: { id, deletedAt: null } });
+    const existing = await this.prisma.category.findFirst({ where: { id, AND: [notDeletedCategory] } });
     if (!existing) throw new NotFoundException('Category not found');
 
     await this.prisma.category.update({
@@ -123,7 +129,6 @@ export class CategoriesService {
       data: { deletedAt: new Date(), isActive: false },
     });
 
-    await this.redis.del('categories:public');
     await this.auditLogs.record({
       actorAdminId,
       actorEmail,

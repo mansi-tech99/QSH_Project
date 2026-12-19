@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { Filter, PackageOpen, RotateCcw } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ProductCard, ProductCardItem } from '@/components/products/product-card';
 import { ProductCardSkeleton } from '@/components/products/product-skeleton';
 import { QuickViewModal } from '@/components/products/quick-view-modal';
@@ -29,6 +29,7 @@ export function CatalogExplorer({
 }) {
   const [page, setPage] = useState(1);
   const [q, setQ] = useState(initialQuery);
+  const [searchTerm, setSearchTerm] = useState(initialQuery);
   const [brand, setBrand] = useState('');
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
@@ -39,11 +40,29 @@ export function CatalogExplorer({
   const [sort, setSort] = useState('newest');
   const [quickView, setQuickView] = useState<ProductCardItem | null>(null);
 
+  useEffect(() => {
+    setQ(initialQuery);
+    setSearchTerm(initialQuery);
+    setPage(1);
+  }, [initialQuery]);
+
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      setSearchTerm(q.trim());
+      setPage(1);
+    }, 250);
+    return () => clearTimeout(timeout);
+  }, [q]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [fixedCategorySlug]);
+
   const params = new URLSearchParams();
   params.set('page', String(page));
   params.set('limit', '12');
   params.set('sort', sort);
-  if (q.trim()) params.set('q', q.trim());
+  if (searchTerm) params.set('q', searchTerm);
   if (fixedCategorySlug) params.set('categorySlug', fixedCategorySlug);
   if (brand) params.set('brand', brand);
   if (minPrice) params.set('minPrice', minPrice);
@@ -53,13 +72,16 @@ export function CatalogExplorer({
   if (inStock) params.set('inStock', 'true');
   if (newArrivals) params.set('newArrivals', 'true');
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
     queryKey: ['catalog', params.toString()],
     queryFn: () => apiRequest<CatalogResponse>(`/products?${params.toString()}`),
+    placeholderData: (previousData) => previousData,
+    retryDelay: 500,
   });
 
   const resetFilters = () => {
     setQ('');
+    setSearchTerm('');
     setBrand('');
     setMinPrice('');
     setMaxPrice('');
@@ -72,11 +94,14 @@ export function CatalogExplorer({
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-border/70 pb-6">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-border/70 pb-7">
         <div>
-          <h1 className="font-display text-3xl font-bold tracking-tight">{title}</h1>
-          {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-sky-600 dark:text-sky-400">
+            QSH collection
+          </p>
+          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
+          {subtitle && <p className="mt-2 text-sm text-muted-foreground">{subtitle}</p>}
         </div>
 
         <div className="flex items-center gap-3">
@@ -87,7 +112,7 @@ export function CatalogExplorer({
               setSort(e.target.value);
               setPage(1);
             }}
-            className="h-9 rounded-lg border border-input bg-card px-3 text-sm"
+            className="h-10 rounded-xl border border-input bg-card px-3 text-sm shadow-sm outline-none transition focus:ring-2 focus:ring-ring"
           >
             <option value="newest">Newest First</option>
             <option value="popularity">Popularity</option>
@@ -100,7 +125,7 @@ export function CatalogExplorer({
 
       <div className="grid gap-8 lg:grid-cols-[260px_1fr]">
         {/* Filters Sidebar */}
-        <aside className="space-y-5 rounded-xl border border-border/70 bg-card p-5 h-fit">
+        <aside className="h-fit space-y-5 rounded-2xl border border-border/70 bg-card p-5 shadow-sm lg:sticky lg:top-28">
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 font-display text-sm font-semibold">
               <Filter className="h-4 w-4" />
@@ -121,7 +146,6 @@ export function CatalogExplorer({
               value={q}
               onChange={(e) => {
                 setQ(e.target.value);
-                setPage(1);
               }}
               placeholder="Search..."
             />
@@ -232,11 +256,21 @@ export function CatalogExplorer({
 
         {/* Results Grid */}
         <div>
-          {isLoading ? (
+          {isLoading && !data ? (
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {Array.from({ length: 6 }).map((_, idx) => (
                 <ProductCardSkeleton key={idx} />
               ))}
+            </div>
+          ) : isError && !data ? (
+            <div className="rounded-xl border border-border/70 bg-card px-6 py-12 text-center">
+              <h3 className="font-display text-lg font-semibold">Products could not be loaded</h3>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {error instanceof Error ? error.message : 'Please try again.'}
+              </p>
+              <Button variant="outline" className="mt-5" onClick={() => refetch()}>
+                Try again
+              </Button>
             </div>
           ) : (data?.items?.length ?? 0) === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card px-6 py-16 text-center">
@@ -251,6 +285,16 @@ export function CatalogExplorer({
             </div>
           ) : (
             <>
+              {isFetching && (
+                <p className="mb-2 text-xs text-muted-foreground" role="status">
+                  Updating results...
+                </p>
+              )}
+              {isError && (
+                <p className="mb-2 text-xs text-destructive" role="alert">
+                  Could not refresh products. Showing the last loaded results.
+                </p>
+              )}
               <div className="mb-4 text-xs text-muted-foreground">
                 Showing {data!.items.length} of {data!.meta.total} products
               </div>

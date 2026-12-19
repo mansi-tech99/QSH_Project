@@ -9,7 +9,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       await this.$connect();
     } catch (err) {
       console.warn(
-        '[PrismaService] Database connection deferred (PostgreSQL not reachable yet):',
+        '[PrismaService] Database connection deferred (MongoDB not reachable yet):',
         err instanceof Error ? err.message : String(err),
       );
     }

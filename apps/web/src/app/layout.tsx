@@ -9,6 +9,9 @@ export const metadata: Metadata = {
   },
   description:
     'Shop curated electronics, workspace gear, and everyday lifestyle essentials from Quick Solution Hub LLP with secure payments and fast delivery across India.',
+  icons: {
+    icon: '/qsh-store-logo.png',
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

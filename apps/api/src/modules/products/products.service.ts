@@ -7,7 +7,10 @@ import {
 import { Prisma, StockMovementType } from '@prisma/client';
 import { calculateDiscountPercent } from '@qsh/shared';
 import { buildPaginationMeta } from '../../common/dto/pagination.dto';
-import { RedisService } from '../../common/services/redis.service';
+import {
+  notDeletedProduct,
+  notDeletedVariant,
+} from '../../common/utils/mongo-null-filters';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import {
@@ -22,7 +25,6 @@ import {
 export class ProductsService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly redis: RedisService,
     private readonly auditLogs: AuditLogsService,
   ) {}
 
@@ -53,7 +55,7 @@ export class ProductsService {
 
   async listPublic(query: ProductQueryDto) {
     const where: Prisma.ProductWhereInput = {
-      deletedAt: null,
+      AND: [notDeletedProduct],
       isPublished: true,
     };
 
@@ -122,7 +124,7 @@ export class ProductsService {
           category: { select: { id: true, name: true, slug: true } },
           images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] },
           variants: {
-            where: { deletedAt: null, isActive: true },
+            where: { AND: [notDeletedVariant], isActive: true },
             include: { inventory: true },
           },
           inventories: true,
@@ -133,7 +135,7 @@ export class ProductsService {
       }),
       this.prisma.product.count({ where }),
       this.prisma.product.findMany({
-        where: { deletedAt: null, isPublished: true },
+        where: { AND: [notDeletedProduct], isPublished: true },
         select: { brand: true },
         distinct: ['brand'],
         orderBy: { brand: 'asc' },
@@ -151,37 +153,37 @@ export class ProductsService {
     const baseInclude = {
       category: { select: { id: true, name: true, slug: true } },
       images: { orderBy: [{ isPrimary: 'desc' as const }, { sortOrder: 'asc' as const }] },
-      variants: { where: { deletedAt: null, isActive: true }, include: { inventory: true } },
+      variants: { where: { AND: [notDeletedVariant], isActive: true }, include: { inventory: true } },
       inventories: true,
     };
 
     const [featured, bestSelling, latest, specialOffers, discounted] = await Promise.all([
       this.prisma.product.findMany({
-        where: { deletedAt: null, isPublished: true, isFeatured: true },
+        where: { AND: [notDeletedProduct], isPublished: true, isFeatured: true },
         include: baseInclude,
         orderBy: { salesCount: 'desc' },
         take: 8,
       }),
       this.prisma.product.findMany({
-        where: { deletedAt: null, isPublished: true },
+        where: { AND: [notDeletedProduct], isPublished: true },
         include: baseInclude,
         orderBy: { salesCount: 'desc' },
         take: 8,
       }),
       this.prisma.product.findMany({
-        where: { deletedAt: null, isPublished: true },
+        where: { AND: [notDeletedProduct], isPublished: true },
         include: baseInclude,
         orderBy: { createdAt: 'desc' },
         take: 8,
       }),
       this.prisma.product.findMany({
-        where: { deletedAt: null, isPublished: true, isSpecialOffer: true },
+        where: { AND: [notDeletedProduct], isPublished: true, isSpecialOffer: true },
         include: baseInclude,
         orderBy: { discountPercent: 'desc' },
         take: 8,
       }),
       this.prisma.product.findMany({
-        where: { deletedAt: null, isPublished: true, discountPercent: { gte: 15 } },
+        where: { AND: [notDeletedProduct], isPublished: true, discountPercent: { gte: 15 } },
         include: baseInclude,
         orderBy: { discountPercent: 'desc' },
         take: 8,
@@ -207,7 +209,7 @@ export class ProductsService {
       if (viewedCatIds.length > 0) {
         const personalized = await this.prisma.product.findMany({
           where: {
-            deletedAt: null,
+            AND: [notDeletedProduct],
             isPublished: true,
             categoryId: { in: viewedCatIds },
             id: { notIn: viewedProdIds },
@@ -236,7 +238,7 @@ export class ProductsService {
   async getPublicDetail(slugOrId: string, userId?: string) {
     const product = await this.prisma.product.findFirst({
       where: {
-        deletedAt: null,
+        AND: [notDeletedProduct],
         isPublished: true,
         OR: [{ slug: slugOrId }, { id: slugOrId }],
       },
@@ -244,7 +246,7 @@ export class ProductsService {
         category: { include: { parent: true } },
         images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] },
         variants: {
-          where: { deletedAt: null, isActive: true },
+          where: { AND: [notDeletedVariant], isActive: true },
           include: { inventory: true },
           orderBy: { createdAt: 'asc' },
         },
@@ -273,7 +275,7 @@ export class ProductsService {
     // Related products in same category
     const related = await this.prisma.product.findMany({
       where: {
-        deletedAt: null,
+        AND: [notDeletedProduct],
         isPublished: true,
         categoryId: product.categoryId,
         id: { not: product.id },
@@ -299,7 +301,7 @@ export class ProductsService {
         ? await this.prisma.product.findMany({
             where: {
               id: { not: product.id },
-              deletedAt: null,
+              AND: [notDeletedProduct],
               isPublished: true,
               orderItems: { some: { orderId: { in: orderIds } } },
             },
@@ -316,7 +318,7 @@ export class ProductsService {
       fbtProducts = await this.prisma.product.findMany({
         where: {
           id: { not: product.id },
-          deletedAt: null,
+          AND: [notDeletedProduct],
           isPublished: true,
           categoryId: { not: product.categoryId },
         },
@@ -361,7 +363,7 @@ export class ProductsService {
 
   async listAdmin(query: ProductQueryDto) {
     const where: Prisma.ProductWhereInput = {
-      deletedAt: null,
+      AND: [notDeletedProduct],
       ...(query.q
         ? {
             OR: [
@@ -379,7 +381,7 @@ export class ProductsService {
         include: {
           category: { select: { id: true, name: true } },
           images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }], take: 1 },
-          variants: { where: { deletedAt: null }, include: { inventory: true } },
+          variants: { where: { AND: [notDeletedVariant] }, include: { inventory: true } },
           inventories: true,
         },
         orderBy: { updatedAt: 'desc' },
@@ -397,11 +399,11 @@ export class ProductsService {
 
   async getAdminById(id: string) {
     const product = await this.prisma.product.findFirst({
-      where: { id, deletedAt: null },
+      where: { id, AND: [notDeletedProduct] },
       include: {
         category: true,
         images: { orderBy: { sortOrder: 'asc' } },
-        variants: { where: { deletedAt: null }, include: { inventory: true } },
+        variants: { where: { AND: [notDeletedVariant] }, include: { inventory: true } },
         inventories: true,
       },
     });
@@ -523,7 +525,6 @@ export class ProductsService {
       return created;
     });
 
-    await this.redis.delByPrefix('products:');
     await this.auditLogs.record({
       actorAdminId,
       actorEmail,
@@ -537,7 +538,7 @@ export class ProductsService {
   }
 
   async update(id: string, dto: UpdateProductDto, actorAdminId: string, actorEmail: string) {
-    const existing = await this.prisma.product.findFirst({ where: { id, deletedAt: null } });
+    const existing = await this.prisma.product.findFirst({ where: { id, AND: [notDeletedProduct] } });
     if (!existing) throw new NotFoundException('Product not found');
 
     const nextMrp = dto.mrp ?? Number(existing.mrp);
@@ -563,7 +564,6 @@ export class ProductsService {
       },
     });
 
-    await this.redis.delByPrefix('products:');
     await this.auditLogs.record({
       actorAdminId,
       actorEmail,
@@ -577,7 +577,7 @@ export class ProductsService {
   }
 
   async setPublished(id: string, isPublished: boolean, actorAdminId: string, actorEmail: string) {
-    const existing = await this.prisma.product.findFirst({ where: { id, deletedAt: null } });
+    const existing = await this.prisma.product.findFirst({ where: { id, AND: [notDeletedProduct] } });
     if (!existing) throw new NotFoundException('Product not found');
 
     const updated = await this.prisma.product.update({
@@ -597,7 +597,7 @@ export class ProductsService {
   }
 
   async addImage(productId: string, dto: ProductImageInputDto) {
-    const product = await this.prisma.product.findFirst({ where: { id: productId, deletedAt: null } });
+    const product = await this.prisma.product.findFirst({ where: { id: productId, AND: [notDeletedProduct] } });
     if (!product) throw new NotFoundException('Product not found');
 
     const count = await this.prisma.productImage.count({ where: { productId } });
@@ -625,7 +625,7 @@ export class ProductsService {
     dto: ProductVariantInputDto,
     actorAdminId: string,
   ) {
-    const product = await this.prisma.product.findFirst({ where: { id: productId, deletedAt: null } });
+    const product = await this.prisma.product.findFirst({ where: { id: productId, AND: [notDeletedProduct] } });
     if (!product) throw new NotFoundException('Product not found');
 
     return this.prisma.$transaction(async (tx) => {
@@ -668,7 +668,7 @@ export class ProductsService {
   }
 
   async remove(id: string, actorAdminId: string, actorEmail: string) {
-    const existing = await this.prisma.product.findFirst({ where: { id, deletedAt: null } });
+    const existing = await this.prisma.product.findFirst({ where: { id, AND: [notDeletedProduct] } });
     if (!existing) throw new NotFoundException('Product not found');
 
     await this.prisma.product.update({

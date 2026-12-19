@@ -4,8 +4,15 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { OrderStatus, Prisma, UserStatus, UserType } from '@prisma/client';
+import { fromPaise, toPaise } from '@qsh/shared';
 import { buildPaginationMeta } from '../../common/dto/pagination.dto';
 import { CryptoService } from '../../common/services/crypto.service';
+import {
+  activeAuthSession,
+  notDeletedAddress,
+  notDeletedProduct,
+  notDeletedUser,
+} from '../../common/utils/mongo-null-filters';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 
@@ -58,8 +65,10 @@ export class AdminService {
       }),
       this.prisma.order.count({ where: { status: OrderStatus.DELIVERED } }),
       this.prisma.order.count({ where: { status: OrderStatus.CANCELLED } }),
-      this.prisma.user.count({ where: { userType: UserType.CUSTOMER, deletedAt: null } }),
-      this.prisma.product.count({ where: { deletedAt: null } }),
+      this.prisma.user.count({
+        where: { AND: [notDeletedUser, { userType: UserType.CUSTOMER }] },
+      }),
+      this.prisma.product.count({ where: notDeletedProduct }),
       this.prisma.order.aggregate({
         where: { status: { notIn: [OrderStatus.CANCELLED, OrderStatus.REFUNDED] } },
         _sum: { totalAmount: true },
@@ -87,13 +96,13 @@ export class AdminService {
         take: 6,
       }),
       this.prisma.user.findMany({
-        where: { userType: UserType.CUSTOMER, deletedAt: null },
+        where: { AND: [notDeletedUser, { userType: UserType.CUSTOMER }] },
         select: { id: true, fullName: true, email: true, mobile: true, createdAt: true },
         orderBy: { createdAt: 'desc' },
         take: 6,
       }),
       this.prisma.product.findMany({
-        where: { deletedAt: null },
+        where: notDeletedProduct,
         select: {
           id: true,
           name: true,
@@ -106,7 +115,7 @@ export class AdminService {
         take: 6,
       }),
       this.prisma.productInventory.findMany({
-        where: { product: { deletedAt: null } },
+        where: { product: { AND: [notDeletedProduct] } },
         include: { product: { select: { name: true } }, variant: { select: { name: true } } },
       }),
       this.prisma.auditLog.findMany({
@@ -143,7 +152,7 @@ export class AdminService {
     return {
       kpis: {
         totalSales: revenueAgg._count.id,
-        totalRevenue: Number(revenueAgg._sum.totalAmount ?? 0),
+        totalRevenue: fromPaise(toPaise(Number(revenueAgg._sum.totalAmount ?? 0))),
         totalOrders,
         pendingOrders,
         completedOrders,
@@ -151,9 +160,9 @@ export class AdminService {
         totalCustomers,
         totalProducts,
         lowStockProductsCount: lowStockProducts.length,
-        todaySales: Number(todayAgg._sum.totalAmount ?? 0),
+        todaySales: fromPaise(toPaise(Number(todayAgg._sum.totalAmount ?? 0))),
         todayOrdersCount: todayAgg._count.id,
-        monthlySales: Number(monthAgg._sum.totalAmount ?? 0),
+        monthlySales: fromPaise(toPaise(Number(monthAgg._sum.totalAmount ?? 0))),
         monthlyOrdersCount: monthAgg._count.id,
       },
       salesChart: Array.from(dailyMap.values()),
@@ -173,8 +182,7 @@ export class AdminService {
 
   async listCustomers(page = 1, limit = 20, search?: string) {
     const where: Prisma.UserWhereInput = {
-      userType: UserType.CUSTOMER,
-      deletedAt: null,
+      AND: [notDeletedUser, { userType: UserType.CUSTOMER }],
       ...(search
         ? {
             OR: [
@@ -211,7 +219,7 @@ export class AdminService {
 
   async getCustomerDetail(id: string) {
     const customer = await this.prisma.user.findFirst({
-      where: { id, userType: UserType.CUSTOMER, deletedAt: null },
+      where: { id, userType: UserType.CUSTOMER, AND: [notDeletedUser] },
       select: {
         id: true,
         fullName: true,
@@ -221,7 +229,7 @@ export class AdminService {
         createdAt: true,
         lastLoginAt: true,
         customerProfile: true,
-        addresses: { where: { deletedAt: null } },
+        addresses: { where: { AND: [notDeletedAddress] } },
         orders: { orderBy: { createdAt: 'desc' }, take: 20 },
       },
     });
@@ -248,7 +256,7 @@ export class AdminService {
 
     if (status !== UserStatus.ACTIVE) {
       await this.prisma.authSession.updateMany({
-        where: { userId: id, revokedAt: null },
+        where: { AND: [{ userId: id }, activeAuthSession] },
         data: { revokedAt: new Date() },
       });
     }

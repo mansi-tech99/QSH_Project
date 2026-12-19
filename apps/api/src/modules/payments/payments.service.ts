@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { createHmac } from 'node:crypto';
 import {
   NotificationChannel,
   OrderStatus,
@@ -337,9 +338,7 @@ export class PaymentsService {
     if (this.isLiveGateway) {
       throw new BadRequestException('Sandbox signature endpoint disabled when live Razorpay keys are active');
     }
-    const crypto = require('crypto') as typeof import('crypto');
-    return crypto
-      .createHmac('sha256', 'qsh_sandbox_razorpay_secret')
+    return createHmac('sha256', 'qsh_sandbox_razorpay_secret')
       .update(`${razorpayOrderId}|${razorpayPaymentId}`)
       .digest('hex');
   }

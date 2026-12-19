@@ -1,22 +1,16 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { RedisService } from '../../common/services/redis.service';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 
 @Injectable()
 export class SettingsService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly redis: RedisService,
     private readonly auditLogs: AuditLogsService,
   ) {}
 
   async getStorefrontData() {
-    const cacheKey = 'storefront:config';
-    const cached = await this.redis.get(cacheKey);
-    if (cached) return JSON.parse(cached);
-
     const [configRow, policiesRow, banners, faqs] = await Promise.all([
       this.prisma.storeSetting.findUnique({ where: { key: 'store_config' } }),
       this.prisma.storeSetting.findUnique({ where: { key: 'store_policies' } }),
@@ -48,7 +42,6 @@ export class SettingsService {
       faqs,
     };
 
-    await this.redis.set(cacheKey, JSON.stringify(result), 120);
     return result;
   }
 
@@ -70,7 +63,6 @@ export class SettingsService {
       update: { value: merged as Prisma.InputJsonValue },
     });
 
-    await this.redis.del('storefront:config');
     await this.auditLogs.record({
       actorAdminId,
       actorEmail,
@@ -104,7 +96,6 @@ export class SettingsService {
     actorEmail: string,
   ) {
     const banner = await this.prisma.promotionalBanner.create({ data: dto });
-    await this.redis.del('storefront:config');
     await this.auditLogs.record({
       actorAdminId,
       actorEmail,
@@ -133,7 +124,6 @@ export class SettingsService {
     const existing = await this.prisma.promotionalBanner.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Banner not found');
     const updated = await this.prisma.promotionalBanner.update({ where: { id }, data: dto });
-    await this.redis.del('storefront:config');
     await this.auditLogs.record({
       actorAdminId,
       actorEmail,
@@ -148,7 +138,6 @@ export class SettingsService {
     const existing = await this.prisma.promotionalBanner.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Banner not found');
     await this.prisma.promotionalBanner.delete({ where: { id } });
-    await this.redis.del('storefront:config');
     await this.auditLogs.record({
       actorAdminId,
       actorEmail,
@@ -161,7 +150,6 @@ export class SettingsService {
 
   async createFaq(dto: { category: string; question: string; answer: string; sortOrder?: number }) {
     const faq = await this.prisma.faq.create({ data: dto });
-    await this.redis.del('storefront:config');
     return faq;
   }
 
@@ -170,13 +158,11 @@ export class SettingsService {
     dto: Partial<{ category: string; question: string; answer: string; sortOrder: number; isActive: boolean }>,
   ) {
     const faq = await this.prisma.faq.update({ where: { id }, data: dto });
-    await this.redis.del('storefront:config');
     return faq;
   }
 
   async deleteFaq(id: string) {
     await this.prisma.faq.delete({ where: { id } });
-    await this.redis.del('storefront:config');
     return { message: 'FAQ deleted' };
   }
 

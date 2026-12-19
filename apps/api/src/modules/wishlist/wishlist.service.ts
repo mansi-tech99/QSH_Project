@@ -1,4 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  notDeletedProduct,
+  notDeletedVariant,
+} from '../../common/utils/mongo-null-filters';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CartService } from '../cart/cart-and-coupons.service';
 
@@ -25,7 +29,7 @@ export class WishlistService {
         product: {
           include: {
             images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }], take: 1 },
-            variants: { where: { deletedAt: null, isActive: true }, include: { inventory: true } },
+            variants: { where: { AND: [notDeletedVariant], isActive: true }, include: { inventory: true } },
             inventories: true,
           },
         },
@@ -71,7 +75,7 @@ export class WishlistService {
     }
 
     const product = await this.prisma.product.findFirst({
-      where: { id: productId, deletedAt: null },
+      where: { id: productId, AND: [notDeletedProduct] },
     });
     if (!product) throw new NotFoundException('Product not found');
 

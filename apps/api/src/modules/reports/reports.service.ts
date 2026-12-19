@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { OrderStatus } from '@prisma/client';
 import ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
+import { notDeletedProduct } from '../../common/utils/mongo-null-filters';
 import { PrismaService } from '../../prisma/prisma.service';
 
 export type ReportType =
@@ -219,7 +220,7 @@ export class ReportsService {
 
       case 'inventory': {
         const inv = await this.prisma.productInventory.findMany({
-          where: { product: { deletedAt: null } },
+          where: { product: { AND: [notDeletedProduct] } },
           include: { product: { select: { name: true, brand: true } }, variant: { select: { name: true } } },
           orderBy: { availableQuantity: 'asc' },
         });

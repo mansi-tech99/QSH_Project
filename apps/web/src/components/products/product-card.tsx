@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ImageWithFallback } from '@/components/ui/image-with-fallback';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { formatCurrency } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth-store';
@@ -119,19 +120,19 @@ export function ProductCard({
   };
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-xl border border-border/70 bg-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
+    <article className="group flex flex-col overflow-hidden rounded-2xl border border-border/70 bg-card text-card-foreground shadow-sm transition duration-300 hover:-translate-y-1 hover:border-sky-500/35 hover:shadow-xl hover:shadow-slate-950/10 dark:hover:shadow-black/25">
       <div className="relative aspect-[4/3] overflow-hidden bg-muted">
         <Link href={`/products/${product.slug}`} className="block h-full w-full">
-          <img
+          <ImageWithFallback
             src={imageUrl}
             alt={product.images?.[0]?.altText || product.name}
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
           />
         </Link>
 
         {/* Discount Badge */}
         {product.discountPercent > 0 && (
-          <Badge variant="success" className="absolute left-3 top-3 shadow-sm">
+          <Badge variant="success" className="absolute left-3 top-3 shadow-sm backdrop-blur">
             {product.discountPercent}% OFF
           </Badge>
         )}
@@ -142,7 +143,7 @@ export function ProductCard({
             type="button"
             onClick={handleToggleWishlist}
             aria-label="Toggle wishlist"
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm backdrop-blur transition hover:scale-105"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-border/60 bg-background/95 text-foreground shadow-sm backdrop-blur transition hover:scale-105 hover:text-rose-500"
           >
             <Heart
               className={`h-4 w-4 ${wishlisted ? 'fill-rose-500 text-rose-500' : ''}`}
@@ -153,7 +154,7 @@ export function ProductCard({
               type="button"
               onClick={() => onQuickView(product)}
               aria-label="Quick view product"
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm backdrop-blur transition hover:scale-105"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-border/60 bg-background/95 text-foreground shadow-sm backdrop-blur transition hover:scale-105 hover:text-sky-600"
             >
               <Eye className="h-4 w-4" />
             </button>
@@ -161,14 +162,18 @@ export function ProductCard({
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col p-4">
-        <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span className="font-medium uppercase tracking-wider">{product.brand}</span>
-          <span className="flex items-center gap-1 font-medium text-amber-600 dark:text-amber-400">
-            <Star className="h-3.5 w-3.5 fill-current" />
-            {Number(product.averageRating).toFixed(1)}
-            <span className="text-muted-foreground">({product.reviewCount})</span>
-          </span>
+      <div className="flex flex-1 flex-col p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+          <span className="truncate font-semibold uppercase tracking-[0.12em]">{product.brand}</span>
+          {product.reviewCount > 0 ? (
+            <span className="flex items-center gap-1 font-medium text-amber-600 dark:text-amber-400">
+              <Star className="h-3.5 w-3.5 fill-current" />
+              {Number(product.averageRating).toFixed(1)}
+              <span className="text-muted-foreground">({product.reviewCount})</span>
+            </span>
+          ) : (
+            <span className="text-muted-foreground">New</span>
+          )}
         </div>
 
         <Link

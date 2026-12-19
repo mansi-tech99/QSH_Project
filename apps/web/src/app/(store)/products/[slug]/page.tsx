@@ -18,6 +18,7 @@ import { ProductCard, ProductCardItem } from '@/components/products/product-card
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { ImageWithFallback } from '@/components/ui/image-with-fallback';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { apiRequest, ApiError } from '@/lib/api-client';
@@ -212,10 +213,11 @@ export default function ProductDetailPage() {
         {/* Image Gallery */}
         <div className="space-y-4">
           <div className="aspect-square overflow-hidden rounded-2xl border border-border/70 bg-muted">
-            <img
+            <ImageWithFallback
               src={images[activeImageIdx]?.url || images[0].url}
               alt={images[activeImageIdx]?.altText || product.name}
               className="h-full w-full object-cover"
+              loading="eager"
             />
           </div>
           {images.length > 1 && (
@@ -229,7 +231,7 @@ export default function ProductDetailPage() {
                     activeImageIdx === idx ? 'border-sky-600' : 'border-transparent opacity-70 hover:opacity-100'
                   }`}
                 >
-                  <img src={img.url} alt="" className="h-full w-full object-cover" />
+                  <ImageWithFallback src={img.url} alt="" className="h-full w-full object-cover" />
                 </button>
               ))}
             </div>
@@ -252,13 +254,22 @@ export default function ProductDetailPage() {
               {product.name}
             </h1>
             <div className="mt-3 flex items-center gap-3">
-              <Badge variant="warning" className="gap-1">
-                <Star className="h-3.5 w-3.5 fill-current" />
-                {Number(product.averageRating).toFixed(1)}
-              </Badge>
-              <span className="text-sm text-muted-foreground">
-                {product.reviewCount} verified reviews
-              </span>
+              {product.reviewCount > 0 ? (
+                <>
+                  <Badge variant="warning" className="gap-1">
+                    <Star className="h-3.5 w-3.5 fill-current" />
+                    {Number(product.averageRating).toFixed(1)}
+                  </Badge>
+                  <span className="text-sm text-muted-foreground">
+                    {product.reviewCount} customer reviews
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Badge variant="outline">New</Badge>
+                  <span className="text-sm text-muted-foreground">No customer reviews yet</span>
+                </>
+              )}
             </div>
           </div>
 

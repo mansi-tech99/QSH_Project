@@ -1,10 +1,14 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { NotificationChannel, OrderStatus, PaymentMethod, Prisma } from '@prisma/client';
 import { calculateGstInclusiveBreakdown, fromPaise, toPaise } from '@qsh/shared';
+import {
+  notDeletedAddress,
+} from '../../common/utils/mongo-null-filters';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CartService, CouponsService } from '../cart/cart-and-coupons.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { renderOrderConfirmationEmail } from '../notifications/order-confirmation-email';
 import { PaymentsService } from '../payments/payments.service';
 
 @Injectable()
@@ -22,7 +26,7 @@ export class CheckoutService {
     const [summary, addresses, user] = await Promise.all([
       this.cartService.getCartSummary(userId),
       this.prisma.address.findMany({
-        where: { userId, deletedAt: null },
+        where: { userId, AND: [notDeletedAddress] },
         orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
       }),
       this.prisma.user.findUnique({
@@ -68,7 +72,7 @@ export class CheckoutService {
     },
   ) {
     const address = await this.prisma.address.findFirst({
-      where: { id: dto.addressId, userId, deletedAt: null },
+      where: { id: dto.addressId, userId, AND: [notDeletedAddress] },
     });
     if (!address) throw new NotFoundException('Selected delivery address not found');
 
@@ -264,7 +268,50 @@ export class CheckoutService {
       userId,
       type: 'ORDER_PLACED',
       title: `Order Placed: ${order.orderNumber}`,
-      message: `Thank you for shopping with QSH Store! Your order ${order.orderNumber} of ₹${Number(order.totalAmount)} has been placed.`,
+      message: [
+        `Thank you for shopping with QSH Store! Order ${order.orderNumber} has been placed.`,
+        '',
+        ...preparedItems.map(
+          (item) =>
+            `${item.productNameSnap} × ${item.quantity} — ₹${Number(item.lineTotal).toFixed(2)}`,
+        ),
+        '',
+        `Subtotal: ₹${Number(subtotal).toFixed(2)}`,
+        ...(discountAmount > 0 ? [`Discount: -₹${Number(discountAmount).toFixed(2)}`] : []),
+        `Delivery: ${shippingCharge === 0 ? 'Free' : `₹${Number(shippingCharge).toFixed(2)}`}`,
+        `GST included: ₹${Number(fromPaise(taxPaise)).toFixed(2)}`,
+        `Total: ₹${Number(order.totalAmount).toFixed(2)}`,
+      ].join('\n'),
+      html: renderOrderConfirmationEmail({
+        orderNumber: order.orderNumber,
+        customerName: user.fullName,
+        items: preparedItems.map((item) => ({
+          name: item.productNameSnap,
+          sku: item.skuSnap,
+          variant: item.variantSnap,
+          quantity: item.quantity,
+          unitPrice: item.unitSellingPrice,
+          lineTotal: item.lineTotal,
+        })),
+        shippingAddress: {
+          fullName: address.fullName,
+          addressLine1: address.addressLine1,
+          addressLine2: address.addressLine2,
+          landmark: address.landmark,
+          city: address.city,
+          state: address.state,
+          postalCode: address.postalCode,
+          country: address.country,
+        },
+        subtotal,
+        discount: discountAmount,
+        couponCode: activeCouponCode,
+        taxAmount: fromPaise(taxPaise),
+        shippingCharge,
+        totalAmount: Number(order.totalAmount),
+        paymentMethod: dto.paymentMethod,
+        ordersUrl: new URL('/orders', process.env.APP_URL || 'http://localhost:3000').toString(),
+      }),
       channels: [NotificationChannel.WEB, NotificationChannel.EMAIL],
       metadata: { orderId: order.id, orderNumber: order.orderNumber },
     });

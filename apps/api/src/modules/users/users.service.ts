@@ -5,6 +5,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { normalizeIndianMobile } from '@qsh/shared';
+import { notDeletedAddress } from '../../common/utils/mongo-null-filters';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CryptoService } from '../../common/services/crypto.service';
 import {
@@ -99,21 +100,21 @@ export class UsersService {
 
   async listAddresses(userId: string) {
     return this.prisma.address.findMany({
-      where: { userId, deletedAt: null },
+      where: { userId, AND: [notDeletedAddress] },
       orderBy: [{ isDefault: 'desc' }, { updatedAt: 'desc' }],
     });
   }
 
   async createAddress(userId: string, dto: CreateAddressDto) {
     const existingCount = await this.prisma.address.count({
-      where: { userId, deletedAt: null },
+      where: { userId, AND: [notDeletedAddress] },
     });
     const shouldBeDefault = dto.isDefault || existingCount === 0;
 
     return this.prisma.$transaction(async (tx) => {
       if (shouldBeDefault) {
         await tx.address.updateMany({
-          where: { userId, deletedAt: null },
+          where: { userId, AND: [notDeletedAddress] },
           data: { isDefault: false },
         });
       }
@@ -138,14 +139,14 @@ export class UsersService {
 
   async updateAddress(userId: string, addressId: string, dto: UpdateAddressDto) {
     const existing = await this.prisma.address.findFirst({
-      where: { id: addressId, userId, deletedAt: null },
+      where: { id: addressId, userId, AND: [notDeletedAddress] },
     });
     if (!existing) throw new NotFoundException('Address not found');
 
     return this.prisma.$transaction(async (tx) => {
       if (dto.isDefault) {
         await tx.address.updateMany({
-          where: { userId, deletedAt: null },
+          where: { userId, AND: [notDeletedAddress] },
           data: { isDefault: false },
         });
       }
@@ -170,13 +171,13 @@ export class UsersService {
 
   async setDefaultAddress(userId: string, addressId: string) {
     const existing = await this.prisma.address.findFirst({
-      where: { id: addressId, userId, deletedAt: null },
+      where: { id: addressId, userId, AND: [notDeletedAddress] },
     });
     if (!existing) throw new NotFoundException('Address not found');
 
     await this.prisma.$transaction([
       this.prisma.address.updateMany({
-        where: { userId, deletedAt: null },
+        where: { userId, AND: [notDeletedAddress] },
         data: { isDefault: false },
       }),
       this.prisma.address.update({
@@ -190,7 +191,7 @@ export class UsersService {
 
   async deleteAddress(userId: string, addressId: string) {
     const existing = await this.prisma.address.findFirst({
-      where: { id: addressId, userId, deletedAt: null },
+      where: { id: addressId, userId, AND: [notDeletedAddress] },
     });
     if (!existing) throw new NotFoundException('Address not found');
 
@@ -201,7 +202,7 @@ export class UsersService {
 
     if (existing.isDefault) {
       const next = await this.prisma.address.findFirst({
-        where: { userId, deletedAt: null },
+        where: { userId, AND: [notDeletedAddress] },
         orderBy: { createdAt: 'desc' },
       });
       if (next) {

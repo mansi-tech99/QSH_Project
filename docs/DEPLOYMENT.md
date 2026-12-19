@@ -2,14 +2,13 @@
 
 ## 1. Prerequisites
 - Ubuntu 24.04 LTS server (4 vCPU, 8 GB RAM, 100 GB SSD recommended)
-- Node.js 22 LTS, PostgreSQL 16+, Redis 7+, Nginx, Certbot (Let's Encrypt SSL)
+- Node.js 22 LTS, MongoDB 7+ replica set (or MongoDB Atlas), Nginx, Certbot (Let's Encrypt SSL)
 
 ## 2. Environment Setup
 1. Copy `.env.example` to `apps/api/.env` and `apps/web/.env.local`.
 2. Populate strong 64-char random secrets for `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `COOKIE_SECRET`, `CSRF_SECRET`, `MFA_ENCRYPTION_KEY`.
 3. Configure live credentials for:
-   - `DATABASE_URL` (PostgreSQL with SSL)
-   - `REDIS_URL`
+   - `DATABASE_URL` (MongoDB replica set or Atlas connection string)
    - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
    - `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`
    - `SHIPROCKET_EMAIL` / `DELHIVERY_API_TOKEN`
@@ -21,16 +20,18 @@
 npm ci
 npm run build -w @qsh/shared
 npm run prisma:generate -w @qsh/api
-npm run prisma:migrate:deploy -w @qsh/api
+npm run prisma:push -w @qsh/api
 npm run prisma:seed -w @qsh/api # Initial roles, permissions, and super admin
 ```
+
+MongoDB does not use Prisma Migrate. `prisma db push` synchronizes indexes and the Prisma data model; ensure the MongoDB deployment is a replica set because API operations use transactions. PostgreSQL data is not transferred by this change and must be exported/imported separately if needed.
 
 ## 4. Build & Start Services
 ```bash
 npm run build -w @qsh/api
 npm run build -w @qsh/web
 # Run with PM2 or systemd:
-# API: node apps/api/dist/main.js (Port 4000)
+# API: node apps/api/dist/src/main.js (Port 4000)
 # Web: npm run start -w @qsh/web (Port 3000)
 ```
 

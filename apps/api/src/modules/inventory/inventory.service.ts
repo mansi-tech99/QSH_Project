@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, StockMovementType } from '@prisma/client';
 import { buildPaginationMeta } from '../../common/dto/pagination.dto';
+import { notDeletedProduct } from '../../common/utils/mongo-null-filters';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { AdjustInventoryDto } from './inventory.dto';
@@ -19,7 +20,7 @@ export class InventoryService {
     filter?: 'all' | 'low_stock' | 'out_of_stock';
   }) {
     const where: Prisma.ProductInventoryWhereInput = {
-      product: { deletedAt: null },
+      product: { AND: [notDeletedProduct] },
       ...(params.search
         ? {
             OR: [
@@ -58,7 +59,7 @@ export class InventoryService {
 
   async getAlertsSummary() {
     const all = await this.prisma.productInventory.findMany({
-      where: { product: { deletedAt: null } },
+      where: { product: { AND: [notDeletedProduct] } },
       select: { id: true, sku: true, availableQuantity: true, lowStockThreshold: true },
     });
 

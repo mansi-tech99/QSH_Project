@@ -14,7 +14,7 @@ describe('QSH Store API HTTP Security & Pipeline (e2e)', () => {
     const mockPrisma = {
       $connect: jest.fn(),
       $disconnect: jest.fn(),
-      $queryRaw: jest.fn().mockRejectedValue(new Error('offline')),
+      $runCommandRaw: jest.fn().mockRejectedValue(new Error('offline')),
       authSession: { findUnique: jest.fn() },
     };
 
@@ -47,6 +47,7 @@ describe('QSH Store API HTTP Security & Pipeline (e2e)', () => {
     expect(res.body.success).toBe(true);
     expect(res.body.data.service).toBe('qsh-store-api');
     expect(Array.isArray(res.body.data.integrations)).toBe(true);
+    expect(res.body.data.integrations[0].service).toBe('MongoDB');
   });
 
   it('blocks unauthenticated access to protected customer and admin endpoints', async () => {

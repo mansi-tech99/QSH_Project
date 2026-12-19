@@ -171,6 +171,10 @@ export default function CheckoutPage() {
         orderId: res.order.id,
         orderNumber: res.order.orderNumber,
         gatewayOrderId: res.paymentSession.gatewayOrderId || '',
+        keyId: res.paymentSession.keyId || '',
+        amountPaise: String(
+          res.paymentSession.amountPaise ?? Math.round(Number(res.order.totalAmount) * 100),
+        ),
         amount: String(res.order.totalAmount),
         method: paymentMethod,
         mode: res.paymentSession.mode,
