@@ -461,6 +461,3 @@ QSH Store uses **MongoDB** with **Prisma ORM**. The database stores:
 ⭐ **Built with care for Quick Solution Hub LLP** ⭐
 
 </div>
-#   Q S H _ P r o j e c t  
- #   Q S H _ P r o j e c t  
- 
